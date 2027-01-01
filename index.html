@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub 下载小助手 — 粘贴链接就能下载</title>
+<meta name="description" content="对新手友好的 GitHub 下载工具：粘贴仓库或 Release 链接，自动找出适合你系统的安装包。">
+<style>
+  :root{
+    --bg:#f6f8fa; --card:#fff; --text:#1f2328; --muted:#59636e;
+    --border:#d1d9e0; --accent:#0969da; --accent-dark:#0550ae;
+    --green:#1a7f37; --green-bg:#dafbe1; --warn-bg:#fff8c5; --warn:#9a6700;
+    --err-bg:#ffebe9; --err:#cf222e; --radius:12px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{--bg:#0d1117;--card:#161b22;--text:#e6edf3;--muted:#9198a1;
+      --border:#30363d;--accent:#4493f8;--accent-dark:#1f6feb;
+      --green:#3fb950;--green-bg:#12261e;--warn-bg:#2d2303;--warn:#d29922;
+      --err-bg:#2d1114;--err:#f85149;}
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--bg);color:var(--text);line-height:1.6}
+  .wrap{max-width:760px;margin:0 auto;padding:24px 16px 48px}
+  h1{font-size:26px;margin:8px 0 4px}
+  .sub{color:var(--muted);margin:0 0 20px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+    padding:18px;margin-bottom:16px}
+  label{font-weight:600;display:block;margin-bottom:8px}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  input[type=text]{flex:1 1 260px;min-width:0;padding:12px 14px;font-size:16px;
+    border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text)}
+  input[type=text]:focus{outline:2px solid var(--accent);outline-offset:1px}
+  button,.btn{cursor:pointer;border:0;border-radius:8px;padding:12px 20px;font-size:16px;
+    background:var(--accent);color:#fff;text-decoration:none;display:inline-block;text-align:center}
+  button:hover,.btn:hover{background:var(--accent-dark)}
+  button:disabled{opacity:.55;cursor:wait}
+  .btn-green{background:var(--green)} .btn-green:hover{filter:brightness(.92);background:var(--green)}
+  .btn-ghost{background:transparent;color:var(--accent);border:1px solid var(--border);
+    padding:8px 14px;font-size:14px}
+  .btn-ghost:hover{background:var(--bg)}
+  .examples{color:var(--muted);font-size:14px;margin-top:10px}
+  .examples code{background:var(--bg);border:1px solid var(--border);border-radius:6px;
+    padding:1px 6px;cursor:pointer;word-break:break-all}
+  .msg{border-radius:8px;padding:12px 14px;margin-bottom:16px;display:none}
+  .msg.err{display:block;background:var(--err-bg);color:var(--err)}
+  .msg.warn{display:block;background:var(--warn-bg);color:var(--warn)}
+  .msg.info{display:block;background:var(--bg);border:1px solid var(--border);color:var(--muted)}
+  h2{font-size:20px;margin:0 0 6px;word-break:break-all}
+  .meta{color:var(--muted);font-size:14px;margin-bottom:12px}
+  .asset{display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px}
+  .asset.rec{border:2px solid var(--green);background:var(--green-bg)}
+  .asset .info{flex:1 1 220px;min-width:0}
+  .asset .name{font-weight:600;word-break:break-all}
+  .asset .size{color:var(--muted);font-size:14px}
+  .badge{display:inline-block;background:var(--green);color:#fff;border-radius:999px;
+    padding:1px 10px;font-size:13px;font-weight:600;margin-left:6px;vertical-align:middle}
+  .badge.plain{background:var(--muted)}
+  details{margin-top:12px}
+  summary{cursor:pointer;color:var(--muted)}
+  code.cmd{display:block;background:var(--bg);border:1px solid var(--border);border-radius:8px;
+    padding:10px 12px;margin-top:8px;overflow-x:auto;white-space:nowrap;font-size:14px}
+  .small{font-size:14px;color:var(--muted)}
+  footer{color:var(--muted);font-size:13px;text-align:center;margin-top:24px}
+  a{color:var(--accent)}
+  @media (max-width:520px){
+    .row button{flex:1}
+    .asset .btn,.asset button{flex:1}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📥 GitHub 下载小助手</h1>
+  <p class="sub">GitHub 页面太复杂，不知道点哪个下载？把链接粘贴进来，我帮你找出适合你电脑 / 手机的那个文件。</p>
+
+  <div class="card">
+    <label for="input">粘贴 GitHub 链接，或者输入 作者/仓库名</label>
+    <div class="row">
+      <input type="text" id="input" placeholder="例如：https://github.com/microsoft/vscode 或 microsoft/vscode"
+             autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button id="go">帮我找下载</button>
+    </div>
+    <p class="examples">试试这些例子（点一下自动填）：
+      <code data-fill="microsoft/vscode">microsoft/vscode</code>
+      <code data-fill="https://github.com/yt-dlp/yt-dlp/releases">yt-dlp 的 Release 页</code>
+    </p>
+  </div>
+
+  <div class="msg" id="msg" role="alert"></div>
+  <div id="result"></div>
+
+  <div class="card small">
+    <strong>几个新手常问的问题</strong>
+    <details>
+      <summary>Release 是什么？和源码 ZIP 有什么区别？</summary>
+      <p>Release 是作者打包好的<b>成品</b>，下载下来通常双击就能安装或运行，新手优先下这个。<br>
+      源码 ZIP 是<b>源代码</b>（一堆代码文件），一般不能直接运行，是给会编程的人看的。如果一个项目没有 Release，说明作者没打包成品，你只能下源码，或者去仓库主页看说明有没有其他安装方式。</p>
+    </details>
+    <details>
+      <summary>文件这么多，我到底该下哪个？</summary>
+      <p>看文件名里的系统标识：<b>windows / win / .exe / .msi</b> 是 Windows 的，<b>mac / darwin / .dmg</b> 是 Mac 的，
+      <b>linux / .AppImage / .deb</b> 是 Linux 的，<b>.apk</b> 是安卓的。本页会按你当前的设备自动把最匹配的那个标成「⭐ 推荐你下这个」。</p>
+    </details>
+    <details>
+      <summary>下载很慢怎么办？</summary>
+      <p>本工具只帮你找到 GitHub 官方的下载直链，不走任何第三方加速镜像，所以速度取决于你和 GitHub 之间的网络。
+      慢的时候可以换个时间段再试，或者点「复制链接」用下载工具（如浏览器自带下载、IDM 等）下载。</p>
+    </details>
+  </div>
+
+  <footer>本工具不收集任何数据，所有请求都直接发往 GitHub 官方接口（api.github.com）。<br>
+  与 GitHub, Inc. 无任何关联。</footer>
+</div>
+
+<script>
+"use strict";
+var $ = function (id) { return document.getElementById(id); };
+var inputEl = $("input"), goBtn = $("go"), msgEl = $("msg"), resultEl = $("result");
+
+/* ---------- 小工具 ---------- */
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+function fmtSize(n) {
+  if (!n && n !== 0) return "大小未知";
+  var units = ["B","KB","MB","GB"], i = 0;
+  while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+  return (i === 0 ? n : n.toFixed(1)) + " " + units[i];
+}
+function showMsg(text, kind) {
+  msgEl.className = "msg " + (kind || "info");
+  msgEl.textContent = text;
+}
+function hideMsg() { msgEl.className = "msg"; msgEl.textContent = ""; }
+
+function copyText(text, btn) {
+  function done() {
+    var old = btn.textContent;
+    btn.textContent = "✅ 已复制";
+    setTimeout(function () { btn.textContent = old; }, 1600);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, function () { fallback(); });
+  } else { fallback(); }
+  function fallback() {
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); }
+    catch (e) { window.prompt("复制失败，请手动复制这个链接：", text); }
+    document.body.removeChild(ta);
+  }
+}
+
+/* ---------- 识别你用的系统 ---------- */
+function detectPlatform() {
+  var ua = navigator.userAgent || "";
+  var plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+  var s = (plat + " " + ua).toLowerCase();
+  if (/android/.test(s)) return "android";
+  if (/iphone|ipad|ipod/.test(s)) return "ios";
+  if (/win/.test(s)) return "windows";
+  if (/mac/.test(s)) return "macos";
+  if (/linux|x11/.test(s)) return "linux";
+  return "unknown";
+}
+var PLATFORM_LABEL = {windows:"Windows", macos:"Mac", linux:"Linux", android:"安卓", ios:"iPhone/iPad", unknown:"你的设备"};
+
+/* 给每个文件打分：越像你系统的安装包，分越高 */
+function assetScore(name, platform) {
+  var n = name.toLowerCase(), score = 0;
+  var isWin = /(^|[-_.])win(dows|32|64)?([-_.]|$)/.test(n) || /\.(exe|msi)$/.test(n);
+  var isMac = /(mac|darwin|osx)/.test(n) || /\.(dmg|pkg)$/.test(n);
+  var isLinux = /linux/.test(n) || /\.(appimage|deb|rpm)$/.test(n);
+  var isAndroid = /android/.test(n) || /\.apk$/.test(n);
+  var mine = {windows:isWin, macos:isMac, linux:isLinux, android:isAndroid}[platform];
+  var others = [isWin, isMac, isLinux, isAndroid].filter(Boolean).length - (mine ? 1 : 0);
+  if (mine) score += 100;
+  if (others > 0 && !mine) score -= 100;         // 明显是别的系统的，别推荐
+  if (/\.(exe|msi|dmg|pkg|apk|appimage|deb|rpm)$/.test(n)) score += 30; // 能直接装的优先
+  if (/(arm64|aarch64)/.test(n)) score += /arm|aarch64/.test((navigator.userAgent||"").toLowerCase()) ? 5 : -5;
+  if (/(debug|symbols?|pdb|source|src)/.test(n)) score -= 40;            // 调试/源码包靠后
+  return score;
+}
+function isChecksum(name) {
+  return /\.(sha256|sha512|sha1|md5|sig|asc|pem|cert|sbom)$/i.test(name) ||
+         /(checksum|sha256sums|sha512sums|md5sums)/i.test(name);
+}
+
+/* ---------- 解析用户输入 ---------- */
+/* 返回 {type:'repo',owner,repo,tag?} / {type:'file',owner,repo,rawUrl,name} / null */
+function parseInput(raw) {
+  var s = (raw || "").trim();
+  if (!s) return null;
+  // 裸的 owner/repo
+  var m = s.match(/^([A-Za-z0-9][\w.-]*)\/([A-Za-z0-9][\w.-]*?)(?:\.git)?\/?$/);
+  if (m && s.indexOf("://") === -1) return {type:"repo", owner:m[1], repo:m[2]};
+
+  var url;
+  try { url = new URL(/^https?:\/\//i.test(s) ? s : "https://" + s); }
+  catch (e) { return null; }
+  var host = url.hostname.toLowerCase();
+  var parts = url.pathname.split("/").filter(function (p) { return p !== ""; })
+    .map(function (p) { try { return decodeURIComponent(p); } catch (e) { return p; } });
+
+  if (host === "raw.githubusercontent.com" && parts.length >= 4) {
+    return {type:"file", owner:parts[0], repo:parts[1],
+            rawUrl:url.href, name:parts[parts.length - 1]};
+  }
+  if (host !== "github.com" && host !== "www.github.com") return null;
+  if (parts.length < 2) return null;
+  var owner = parts[0], repo = parts[1].replace(/\.git$/, "");
+
+  if (parts[2] === "blob" && parts.length >= 5) {
+    // /owner/repo/blob/分支/路径... → raw 直链（分支名含 / 时这里取第一段，绝大多数情况够用）
+    var branch = parts[3], path = parts.slice(4).join("/");
+    return {type:"file", owner:owner, repo:repo,
+            rawUrl:"https://raw.githubusercontent.com/" + owner + "/" + repo + "/" +
+                   encodeURIComponent(branch) + "/" + path.split("/").map(encodeURIComponent).join("/"),
+            name:parts[parts.length - 1]};
+  }
+  if (parts[2] === "releases" && parts[3] === "download" && parts.length >= 6) {
+    // 已经是某个文件的直链了
+    return {type:"file", owner:owner, repo:repo, rawUrl:url.href, name:parts[parts.length - 1]};
+  }
+  if (parts[2] === "releases" && parts[3] === "tag" && parts[4]) {
+    return {type:"repo", owner:owner, repo:repo, tag:parts.slice(4).join("/")};
+  }
+  // 仓库主页、releases 列表页、tree 页等，都按仓库处理
+  return {type:"repo", owner:owner, repo:repo};
+}
+
+/* ---------- 调 GitHub 公开 API ---------- */
+function apiGet(path) {
+  return fetch("https://api.github.com" + path, {
+    headers: {"Accept": "application/vnd.github+json"}
+  }).then(function (res) {
+    if (res.status === 404) { var e = new Error("notfound"); e.code = 404; throw e; }
+    if (res.status === 403 || res.status === 429) { var e2 = new Error("ratelimit"); e2.code = 403; throw e2; }
+    if (!res.ok) { var e3 = new Error("http " + res.status); e3.code = res.status; throw e3; }
+    return res.json();
+  });
+}
+
+/* ---------- 渲染 ---------- */
+function assetRow(asset, recommended) {
+  var html = '<div class="asset' + (recommended ? " rec" : "") + '">';
+  html += '<div class="info"><div class="name">' + esc(asset.name);
+  if (recommended) html += '<span class="badge">⭐ 推荐你下这个</span>';
+  html += '</div><div class="size">' + fmtSize(asset.size) +
+          (asset.download_count != null ? " · 已被下载 " + asset.download_count.toLocaleString() + " 次" : "") +
+          "</div></div>";
+  html += '<a class="btn' + (recommended ? " btn-green" : "") + '" href="' +
+          esc(asset.browser_download_url) + '">⬇️ 下载</a>';
+  html += '<button class="btn-ghost" data-copy="' + esc(asset.browser_download_url) + '">复制链接</button>';
+  html += "</div>";
+  return html;
+}
+
+function cloneBox(owner, repo) {
+  var cmd = "git clone https://github.com/" + owner + "/" + repo + ".git";
+  return "<details><summary>会用 git 的看这里（新手可以忽略）</summary>" +
+    '<code class="cmd">' + esc(cmd) + "</code>" +
+    '<p><button class="btn-ghost" data-copy="' + esc(cmd) + '">复制命令</button></p></details>';
+}
+
+function renderRelease(owner, repo, rel) {
+  var platform = detectPlatform();
+  var assets = rel.assets || [];
+  var normal = assets.filter(function (a) { return !isChecksum(a.name); });
+  var checks = assets.filter(function (a) { return isChecksum(a.name); });
+
+  // 挑推荐：分数最高且大于 0 的那个
+  var best = null, bestScore = 0;
+  normal.forEach(function (a) {
+    var sc = assetScore(a.name, platform);
+    if (sc > bestScore) { bestScore = sc; best = a; }
+  });
+  // 推荐的排最前面，其余保持原顺序
+  var sorted = normal.slice().sort(function (a, b) {
+    return (b === best) - (a === best);
+  });
+
+  var html = '<div class="card">';
+  html += "<h2>" + esc(owner) + " / " + esc(repo) + "</h2>";
+  html += '<div class="meta">最新版本 <strong>' + esc(rel.tag_name || "") + "</strong>" +
+    (rel.name && rel.name !== rel.tag_name ? "（" + esc(rel.name) + "）" : "") +
+    (rel.published_at ? " · 发布于 " + esc(rel.published_at.slice(0, 10)) : "") +
+    ' · <a href="' + esc(rel.html_url) + '" target="_blank" rel="noopener">在 GitHub 上查看</a></div>';
+
+  if (sorted.length === 0) {
+    html += '<p>这个版本没有附带可下载的成品文件，只有源码。你可以下载源码 ZIP（代码文件，一般不能直接运行），' +
+            '或者去<a href="https://github.com/' + esc(owner) + "/" + esc(repo) +
+            '" target="_blank" rel="noopener">仓库主页</a>看作者的安装说明。</p>';
+  } else {
+    html += "<p>检测到你用的是 <strong>" + PLATFORM_LABEL[platform] + "</strong>，" +
+      (best ? "已经帮你把最适合的标出来了 👇" : "下面是全部可下载文件，挑文件名里带你系统名字的那个：") + "</p>";
+    sorted.forEach(function (a) { html += assetRow(a, a === best); });
+  }
+
+  if (checks.length) {
+    html += "<details><summary>校验文件（" + checks.length + " 个，新手不用下，是用来核对文件有没有损坏的）</summary>";
+    checks.forEach(function (a) { html += assetRow(a, false); });
+    html += "</details>";
+  }
+
+  // 源码包折叠起来，避免新手误下
+  if (rel.zipball_url || rel.tarball_url) {
+    html += "<details><summary>源码包 Source code（代码文件，一般不能直接运行，新手别下这个）</summary>";
+    if (rel.zipball_url) html += '<p><a class="btn btn-ghost" href="' + esc(rel.zipball_url) + '">⬇️ 源码 ZIP</a> ' +
+      '<button class="btn-ghost" data-copy="' + esc(rel.zipball_url) + '">复制链接</button></p>';
+    if (rel.tarball_url) html += '<p><a class="btn btn-ghost" href="' + esc(rel.tarball_url) + '">⬇️ 源码 tar.gz</a> ' +
+      '<button class="btn-ghost" data-copy="' + esc(rel.tarball_url) + '">复制链接</button></p>';
+    html += "</details>";
+  }
+  html += cloneBox(owner, repo);
+  html += "</div>";
+  resultEl.innerHTML = html;
+}
+
+function renderNoRelease(owner, repo, repoInfo) {
+  var branch = (repoInfo && repoInfo.default_branch) || "main";
+  var zip = "https://github.com/" + owner + "/" + repo + "/archive/refs/heads/" +
+            encodeURIComponent(branch) + ".zip";
+  var html = '<div class="card">';
+  html += "<h2>" + esc(owner) + " / " + esc(repo) + "</h2>";
+  if (repoInfo && repoInfo.description)
+    html += '<div class="meta">' + esc(repoInfo.description) + "</div>";
+  html += '<p>⚠️ 这个项目<strong>没有发布 Release 成品</strong>，所以没有双击就能装的安装包。</p>' +
+    "<p>你能下载的是<strong>源码 ZIP</strong>：里面是源代码文件，一般不能直接运行，需要按作者的说明自己编译或运行。" +
+    '如果你只是想用这个软件，建议先去<a href="https://github.com/' + esc(owner) + "/" + esc(repo) +
+    '" target="_blank" rel="noopener">仓库主页</a>看看 README 里有没有写其他安装方式（比如应用商店、官网下载）。</p>';
+  html += '<p><a class="btn" href="' + esc(zip) + '">⬇️ 下载源码 ZIP（' + esc(branch) + " 分支）</a> " +
+          '<button class="btn-ghost" data-copy="' + esc(zip) + '">复制链接</button></p>';
+  html += cloneBox(owner, repo);
+  html += "</div>";
+  resultEl.innerHTML = html;
+}
+
+function renderFile(parsed) {
+  var html = '<div class="card">';
+  html += "<h2>" + esc(parsed.name) + "</h2>";
+  html += '<div class="meta">来自 ' + esc(parsed.owner) + " / " + esc(parsed.repo) +
+          "，这是单个文件的直链，点下面就能下载这个文件本身（不是整个项目）。</div>";
+  html += '<p><a class="btn btn-green" href="' + esc(parsed.rawUrl) + '" download>⬇️ 下载这个文件</a> ' +
+          '<button class="btn-ghost" data-copy="' + esc(parsed.rawUrl) + '">复制直链</button></p>';
+  html += '<p class="small">直链：' + esc(parsed.rawUrl) + "</p>";
+  html += '<p class="small">想下整个项目？<a href="#" id="wholeRepo">点这里找 ' +
+          esc(parsed.owner) + "/" + esc(parsed.repo) + " 的下载</a></p>";
+  html += "</div>";
+  resultEl.innerHTML = html;
+  var link = $("wholeRepo");
+  if (link) link.addEventListener("click", function (ev) {
+    ev.preventDefault();
+    inputEl.value = parsed.owner + "/" + parsed.repo;
+    run();
+  });
+}
+
+/* ---------- 主流程 ---------- */
+function run() {
+  hideMsg();
+  resultEl.innerHTML = "";
+  var parsed = parseInput(inputEl.value);
+  if (!parsed) {
+    showMsg("😅 这个链接我没看懂。请粘贴 GitHub 的链接（长得像 https://github.com/作者/仓库名），" +
+            "或者直接输入 作者/仓库名，比如 microsoft/vscode。", "err");
+    return;
+  }
+  if (parsed.type === "file") { renderFile(parsed); return; }
+
+  goBtn.disabled = true;
+  goBtn.textContent = "正在帮你找…";
+  var owner = parsed.owner, repo = parsed.repo;
+  var relPath = parsed.tag
+    ? "/repos/" + owner + "/" + repo + "/releases/tags/" + encodeURIComponent(parsed.tag)
+    : "/repos/" + owner + "/" + repo + "/releases/latest";
+
+  apiGet(relPath).then(function (rel) {
+    renderRelease(owner, repo, rel);
+  }).catch(function (err) {
+    if (err.code === 404) {
+      // 没有 Release（或指定的版本不存在）：先确认仓库本身在不在
+      return apiGet("/repos/" + owner + "/" + repo).then(function (info) {
+        if (parsed.tag) {
+          showMsg("仓库在，但没找到版本「" + parsed.tag + "」，下面给你源码下载。", "warn");
+        }
+        renderNoRelease(owner, repo, info);
+      }).catch(function (err2) {
+        if (err2.code === 404) {
+          showMsg("🔍 没找到这个仓库（" + owner + "/" + repo + "）。可能链接打错了、仓库改名了，" +
+                  "或者它是私有的（私有的需要登录 GitHub 才能看，本工具看不了）。检查一下拼写再试。", "err");
+        } else { throw err2; }
+      });
+    }
+    throw err;
+  }).catch(function (err) {
+    if (err.code === 403) {
+      showMsg("⏳ GitHub 接口暂时限流了（没登录的情况下每小时只能查 60 次）。等一会儿再试，" +
+              '或者直接去 <a>github.com/' + owner + "/" + repo + "/releases</a> 手动下载。", "warn");
+      // 上面是纯文本消息，把链接补成可点的
+      msgEl.innerHTML = "⏳ GitHub 接口暂时限流了（没登录的情况下每小时只能查 60 次）。等一会儿再试，或者直接去 " +
+        '<a href="https://github.com/' + esc(owner) + "/" + esc(repo) + '/releases" target="_blank" rel="noopener">' +
+        "github.com/" + esc(owner) + "/" + esc(repo) + "/releases</a> 手动下载。";
+    } else if (err instanceof TypeError) {
+      showMsg("🌐 网络好像出问题了，连不上 GitHub。检查一下网络，或者稍后再试一次。", "err");
+    } else {
+      showMsg("😵 出了点意外问题（" + esc(err.message || err) + "）。刷新页面再试一次，不行就直接去 github.com/" +
+              owner + "/" + repo + "/releases 手动下载。", "err");
+    }
+  }).then(function () {
+    goBtn.disabled = false;
+    goBtn.textContent = "帮我找下载";
+  });
+}
+
+goBtn.addEventListener("click", run);
+inputEl.addEventListener("keydown", function (ev) { if (ev.key === "Enter") run(); });
+document.querySelectorAll("[data-fill]").forEach(function (el) {
+  el.addEventListener("click", function () { inputEl.value = el.getAttribute("data-fill"); run(); });
+});
+resultEl.addEventListener("click", function (ev) {
+  var btn = ev.target.closest ? ev.target.closest("[data-copy]") : null;
+  if (btn) copyText(btn.getAttribute("data-copy"), btn);
+});
+
+/* 支持 ?q=owner/repo 直接打开就查，方便分享 */
+var q = new URLSearchParams(location.search).get("q");
+if (q) { inputEl.value = q; run(); }
+</script>
+</body>
+</html>
